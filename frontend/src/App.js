@@ -1,27 +1,26 @@
-// App.js - Logic & Socket Management
 import io from 'socket.io-client';
 
-// Initialize socket connection to the Python backend
+// Initialize socket connection
 export const socket = io('http://localhost:5000', {
   transports: ['websocket'],
   upgrade: false
 });
 
-// AUTH & PRESENCE LOGIC
+// AUTH
 export const loginUser = (username, setUser) => {
-  localStorage.setItem('collab_user', username); // Save session
+  localStorage.setItem('collab_user', username); //
   setUser(username);
   socket.emit('login', username);
 };
 
 export const logoutUser = () => {
   if (window.confirm("Are you sure you want to log out?")) {
-    localStorage.removeItem('collab_user'); // Clear session
-    window.location.reload(); // Reset app state
+    localStorage.removeItem('collab_user'); //
+    window.location.reload(); 
   }
 };
 
-// DOCUMENT CRUD LOGIC
+// DOCS CRUD
 export const createDoc = (username) => {
   socket.emit('create_doc', { title: "Untitled", user: username });
 };
@@ -32,11 +31,12 @@ export const deleteDoc = (docId) => {
   }
 };
 
+// REAL-TIME SYNC
 export const syncContent = (id, content) => {
-  socket.emit('edit_doc', { id, content }); // Real-time sync event
+  socket.emit('edit_doc', { id, content }); //
 };
 
-// CHAT LOGIC
+// CHAT
 export const sendChatMessage = (username, text) => {
   if (text.trim()) {
     socket.emit('send_message', { user: username, text });
