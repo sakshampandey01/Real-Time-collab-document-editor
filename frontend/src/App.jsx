@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, Trash2, FileText, LogOut, MessageSquare, Send, X, Users, Menu, Lock } from 'lucide-react';
+import { Plus, Trash2, FileText, LogOut, MessageSquare, Send, X, Users, Menu, Lock, Download } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import { 
   socket, loginUser, logoutUser, createDoc, deleteDoc, syncContent, sendChatMessage 
 } from './App.js';
@@ -15,20 +16,14 @@ function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState("docs");
   
-  // NEW: Track unread messages
+  // Unread message tracking
   const [unread, setUnread] = useState(false);
-  
-  // NEW: Ref to track chat status inside event listeners without re-rendering
   const isChatOpenRef = useRef(isChatOpen);
-
   const chatEndRef = useRef(null);
 
-  // Keep the Ref in sync with the State
   useEffect(() => {
     isChatOpenRef.current = isChatOpen;
-    if (isChatOpen) {
-      setUnread(false); // Clear notification when opened
-    }
+    if (isChatOpen) setUnread(false);
   }, [isChatOpen]);
 
   useEffect(() => {
@@ -40,11 +35,8 @@ function App() {
       socket.on('presence_update', (users) => setOnlineUsers([...new Set(users)]));
       socket.on('init_chat', (msgs) => setChat(msgs));
       
-      // MODIFIED: Handle new messages with notification logic
       socket.on('new_message', (msg) => {
         setChat(prev => [...prev, msg]);
-        
-        // If chat is CLOSED and the message is NOT from me -> Notify
         if (!isChatOpenRef.current && msg.user !== user) {
           setUnread(true);
         }
@@ -63,6 +55,19 @@ function App() {
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
 
   const activeDoc = docs.find(d => String(d.id) === String(activeId));
+
+  // RESTORED: PDF Export Function
+  const downloadPDF = () => {
+    if (!activeDoc) return;
+    const doc = new jsPDF();
+    doc.setFontSize(22);
+    doc.text(activeDoc.title, 20, 20);
+    doc.setFontSize(12);
+    // Split text to fit page width
+    const splitText = doc.splitTextToSize(activeDoc.content, 170);
+    doc.text(splitText, 20, 40);
+    doc.save(`${activeDoc.title}.pdf`);
+  };
 
   if (!user) {
     return (
@@ -115,7 +120,11 @@ function App() {
             <div className="space-y-1">
               {onlineUsers.map((u, i) => (
                 <div key={i} className="flex items-center gap-3 p-3 bg-white/5 rounded-xl border border-white/5">
-                   <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold uppercase">{u[0]}</div>
+                   {/* RESTORED: Green Status Dot */}
+                   <div className="relative">
+                     <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold uppercase">{u[0]}</div>
+                     <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-[#0a0a0a] rounded-full"></div>
+                   </div>
                    <div className="text-sm font-bold text-white">{u}</div>
                 </div>
               ))}
@@ -123,23 +132,15 @@ function App() {
           )}
         </div>
         <div className="p-4 border-t border-white/5 flex flex-col gap-2">
-           {/* MODIFIED CHAT BUTTON: Adds "Pop Up" effect and red dot when unread */}
            <button 
              onClick={() => setIsChatOpen(!isChatOpen)} 
              className={`flex items-center justify-between p-3 rounded-xl transition-all font-bold text-xs uppercase tracking-widest relative ${
-               unread 
-                 ? 'bg-blue-600/20 text-white -translate-y-1 shadow-lg border border-blue-500/50' // The "Pop Up" Effect
-                 : 'text-white hover:bg-white/5'
+               unread ? 'bg-blue-600/20 text-white -translate-y-1 shadow-lg border border-blue-500/50' : 'text-white hover:bg-white/5'
              }`}
            >
-             <div className="flex items-center gap-3">
-               <MessageSquare size={16}/> Chat
-             </div>
-             {unread && (
-               <div className="w-2.5 h-2.5 bg-red-500 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse" />
-             )}
+             <div className="flex items-center gap-3"><MessageSquare size={16}/> Chat</div>
+             {unread && <div className="w-2.5 h-2.5 bg-red-500 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse" />}
            </button>
-           
            <button onClick={logoutUser} className="flex items-center gap-3 p-3 text-red-500 hover:bg-red-500/10 rounded-xl transition-all font-bold text-xs uppercase tracking-widest"><LogOut size={16}/> Logout</button>
         </div>
       </aside>
@@ -148,6 +149,15 @@ function App() {
       <main className="flex-1 flex flex-col bg-[#0a0a0a]">
         <header className="p-4 border-b border-white/5 flex justify-between items-center px-10 h-16">
           <button className="md:hidden text-white" onClick={() => setIsSidebarOpen(true)}><Menu size={20}/></button>
+          
+          {/* RESTORED: PDF Download Button */}
+          <div className="ml-auto">
+             {activeId && (
+               <button onClick={downloadPDF} className="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg text-xs font-bold transition-all">
+                 <Download size={14}/> PDF
+               </button>
+             )}
+          </div>
         </header>
 
         {activeDoc ? (
